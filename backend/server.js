@@ -17,6 +17,14 @@ let gameState = {
 };
 let isSwapped = false; // Default: Light = Home (tm 1), Dark = Away (tm 2)
 
+// SSE Clients
+let clients = [];
+
+function sendEventsToAll() {
+  const data = JSON.stringify({ gameState, locks, gameId, isSwapped });
+  clients.forEach(client => client.res.write(`data: ${data}\n\n`));
+}
+
 // Load locks
 const locksFile = path.join(__dirname, 'locks.json');
 let locks = {};
@@ -156,6 +164,7 @@ async function pollFibaData() {
     mapPlayers('DARK', newDarkPlayers);
 
     updateVmixOutput();
+    sendEventsToAll();
 
   } catch (e) {
     console.error('Polling error:', e.message);
@@ -192,6 +201,24 @@ app.post('/start-game', async (req, res) => {
   }
 });
 
+app.get('/events', (req, res) => {
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Connection', 'keep-alive');
+
+  const clientId = Date.now();
+  const newClient = { id: clientId, res };
+  clients.push(newClient);
+
+  // Send immediate state
+  const data = JSON.stringify({ gameState, locks, gameId, isSwapped });
+  res.write(`data: ${data}\n\n`);
+
+  req.on('close', () => {
+    clients = clients.filter(client => client.id !== clientId);
+  });
+});
+
 app.get('/current-state', (req, res) => {
   res.json({
     gameState,
@@ -218,6 +245,7 @@ app.post('/update-stat', (req, res) => {
   }
   
   saveLocks();
+  sendEventsToAll();
   res.json({ success: true });
 });
 
@@ -226,6 +254,7 @@ app.post('/resync-player', (req, res) => {
   if (locks[id]) {
     delete locks[id];
     saveLocks();
+    sendEventsToAll();
   }
   res.json({ success: true });
 });
@@ -240,11 +269,13 @@ app.post('/sub-player', (req, res) => {
   locks[benchId].active = true;
   
   saveLocks();
+  sendEventsToAll();
   res.json({ success: true });
 });
 
 app.post('/swap-teams', (req, res) => {
   isSwapped = !isSwapped;
+  sendEventsToAll();
   res.json({ success: true, isSwapped });
 });
 

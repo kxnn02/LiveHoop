@@ -9,20 +9,13 @@ function App() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
-  const fetchState = async () => {
-    try {
-      const res = await fetch(`${API_URL}/current-state`);
-      const data = await res.json();
-      setState(data);
-    } catch (e) {
-      console.error(e);
-    }
-  };
-
   useEffect(() => {
-    fetchState();
-    const intv = setInterval(fetchState, 1000);
-    return () => clearInterval(intv);
+    const events = new EventSource(`${API_URL}/events`);
+    events.onmessage = (event) => {
+      const data = JSON.parse(event.data);
+      setState(data);
+    };
+    return () => events.close();
   }, []);
 
   const startGame = async () => {
@@ -37,8 +30,6 @@ function App() {
       const data = await res.json();
       if (!res.ok || data.error) {
         setError(data.error || 'Failed to start engine.');
-      } else {
-        await fetchState();
       }
     } catch (e) {
       setError('Cannot connect to backend server.');
@@ -49,7 +40,6 @@ function App() {
 
   const swapTeams = async () => {
     await fetch(`${API_URL}/swap-teams`, { method: 'POST' });
-    fetchState();
   };
 
   const handleUpdateStat = async (id, stat, increment) => {
@@ -58,7 +48,6 @@ function App() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id, stat, increment })
     });
-    fetchState();
   };
 
   const handleResync = async (id) => {
@@ -67,7 +56,6 @@ function App() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id })
     });
-    fetchState();
   };
 
   const handleSubInit = (benchId, team) => {
@@ -82,7 +70,6 @@ function App() {
       body: JSON.stringify({ activeId, benchId: subMode.benchId })
     });
     setSubMode(null);
-    fetchState();
   };
 
   if (!state || !state.gameState || !state.gameState.teams.light) {
