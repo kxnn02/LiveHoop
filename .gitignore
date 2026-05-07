@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.env
+
+# Generated application state files
+locks.json
+vmix_stats.json
+vmix_stats_temp.json
+data.json
