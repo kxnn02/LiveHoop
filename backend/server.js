@@ -268,6 +268,20 @@ app.get('/current-state', (req, res) => {
   });
 });
 
+app.post('/stop-game', (req, res) => {
+  if (pollInterval) clearInterval(pollInterval);
+  pollInterval = null;
+  gameId = null;
+  locks = {};
+  saveLocks();
+  gameState = { teams: { light: null, dark: null }, players: { light: [], dark: [] }, stats: {} };
+  
+  updateVmixOutput();
+  sendEventsToAll();
+  
+  res.json({ success: true, message: 'Game stopped.' });
+});
+
 app.post('/update-stat', (req, res) => {
   const { id, stat, increment } = req.body;
   

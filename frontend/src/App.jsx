@@ -39,6 +39,11 @@ function App() {
     }
   };
 
+  const stopGame = async () => {
+    if (!window.confirm("Are you sure you want to end this game? This will clear all data and locks on your vMix graphics.")) return;
+    await fetch(`${API_URL}/stop-game`, { method: 'POST' });
+  };
+
   const swapTeams = async () => {
     await fetch(`${API_URL}/swap-teams`, { method: 'POST' });
   };
@@ -135,6 +140,13 @@ function App() {
           >
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"></path></svg>
             Swap Teams (Current: {isSwapped ? 'Away / Home' : 'Home / Away'})
+          </button>
+          <button 
+            onClick={stopGame} 
+            className="bg-red-900/50 hover:bg-red-800 text-red-200 px-5 py-2.5 rounded-xl font-semibold transition-colors flex items-center gap-2 border border-red-700/50 shadow-md hover:shadow-lg"
+          >
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
+            End Game
           </button>
         </div>
       </div>
