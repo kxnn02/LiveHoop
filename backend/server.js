@@ -162,16 +162,33 @@ async function pollFibaData() {
   }
 }
 
-app.post('/start-game', (req, res) => {
+app.post('/start-game', async (req, res) => {
   const { id } = req.body;
-  if (id) {
-    gameId = id;
+  if (!id) {
+    return res.status(400).json({ error: 'Game ID required' });
+  }
+
+  try {
+    // Validate ID first
+    const response = await fetch(`https://fibalivestats.dcd.shared.geniussports.com/data/${id}/data.json`);
+    if (!response.ok) {
+      return res.status(404).json({ error: 'Invalid Game ID or game data not available.' });
+    }
+
+    // Clear locks if this is a new game
+    if (gameId !== id) {
+      locks = {};
+      saveLocks();
+      gameId = id;
+      gameState = { teams: { light: null, dark: null }, players: { light: [], dark: [] }, stats: {} };
+    }
+
     if (pollInterval) clearInterval(pollInterval);
     pollFibaData(); 
     pollInterval = setInterval(pollFibaData, 5000);
     res.json({ success: true, message: `Started polling for Game ID: ${id}` });
-  } else {
-    res.status(400).json({ error: 'Game ID required' });
+  } catch (e) {
+    res.status(500).json({ error: 'Failed to connect to FIBA servers.' });
   }
 });
 
