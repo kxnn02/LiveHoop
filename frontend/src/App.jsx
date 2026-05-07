@@ -8,6 +8,7 @@ function App() {
   const [subMode, setSubMode] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [correctionMode, setCorrectionMode] = useState(false);
 
   useEffect(() => {
     const events = new EventSource(`${API_URL}/events`);
@@ -122,6 +123,13 @@ function App() {
         </div>
         <div className="flex items-center gap-4">
           <button 
+            onClick={() => setCorrectionMode(!correctionMode)} 
+            className={`px-5 py-2.5 rounded-xl font-semibold transition-all flex items-center gap-2 shadow-md hover:shadow-lg border ${correctionMode ? 'bg-red-500 hover:bg-red-600 text-white border-red-400 animate-pulse' : 'bg-slate-800 hover:bg-slate-700 text-slate-300 border-slate-600'}`}
+          >
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path></svg>
+            {correctionMode ? 'Correction Mode ON' : 'Correction Mode'}
+          </button>
+          <button 
             onClick={swapTeams} 
             className="bg-slate-700 hover:bg-slate-600 text-white px-5 py-2.5 rounded-xl font-semibold transition-colors flex items-center gap-2 border border-slate-600 shadow-md hover:shadow-lg"
           >
@@ -142,6 +150,7 @@ function App() {
           onSubInit={(id) => handleSubInit(id, 'light')}
           onSubComplete={handleSubComplete}
           subMode={subMode}
+          correctionMode={correctionMode}
         />
         <TeamColumn 
           teamType="dark" 
@@ -153,13 +162,14 @@ function App() {
           onSubInit={(id) => handleSubInit(id, 'dark')}
           onSubComplete={handleSubComplete}
           subMode={subMode}
+          correctionMode={correctionMode}
         />
       </div>
     </div>
   );
 }
 
-function TeamColumn({ teamType, team, players, locks, onUpdate, onResync, onSubInit, onSubComplete, subMode }) {
+function TeamColumn({ teamType, team, players, locks, onUpdate, onResync, onSubInit, onSubComplete, subMode, correctionMode }) {
   const isLight = teamType === 'light';
   const headerGradient = isLight ? 'from-slate-100 to-slate-300 text-slate-900' : 'from-slate-700 to-slate-900 text-white';
   
@@ -169,11 +179,15 @@ function TeamColumn({ teamType, team, players, locks, onUpdate, onResync, onSubI
   const isSubbingThisTeam = subMode && subMode.team === teamType;
 
   return (
-    <div className={`flex flex-col bg-slate-800/50 rounded-3xl overflow-hidden border border-slate-700/50 backdrop-blur-sm shadow-2xl`}>
+    <div className={`flex flex-col bg-slate-800/50 rounded-3xl overflow-hidden border border-slate-700/50 backdrop-blur-sm shadow-2xl transition-all ${correctionMode ? 'border-red-500/30 shadow-[0_0_20px_rgba(239,68,68,0.1)]' : ''}`}>
       <div className={`bg-gradient-to-r ${headerGradient} p-5 flex justify-between items-center shadow-md z-10`}>
         <div className="flex flex-col">
           <span className="text-xs font-bold tracking-widest opacity-70 mb-1">{isLight ? 'Light (Home)' : 'Dark (Away)'}</span>
           <h2 className="text-2xl font-black uppercase tracking-wider leading-none">{team?.name || 'Team'}</h2>
+          <div className="flex gap-4 mt-2 text-xs font-bold opacity-80 uppercase tracking-widest">
+            <span>Fouls: <span className="bg-black/10 px-2 py-0.5 rounded">{team?.fouls}</span></span>
+            <span>Timeouts: <span className="bg-black/10 px-2 py-0.5 rounded">{team?.timeouts}</span></span>
+          </div>
         </div>
         <div className="text-5xl font-black tabular-nums tracking-tighter drop-shadow-md">{team?.score || 0}</div>
       </div>
@@ -198,6 +212,7 @@ function TeamColumn({ teamType, team, players, locks, onUpdate, onResync, onSubI
                 onResync={onResync}
                 subModeActive={isSubbingThisTeam}
                 onSubClick={() => onSubComplete(p.id)}
+                correctionMode={correctionMode}
               />
             ))}
             {activePlayers.length === 0 && <div className="text-slate-500 italic p-4 text-center border border-dashed border-slate-700 rounded-xl bg-slate-800/50">No active players</div>}
@@ -224,9 +239,10 @@ function TeamColumn({ teamType, team, players, locks, onUpdate, onResync, onSubI
   );
 }
 
-function PlayerCard({ player, isLocked, onUpdate, onResync, subModeActive, onSubClick }) {
+function PlayerCard({ player, isLocked, onUpdate, onResync, subModeActive, onSubClick, correctionMode }) {
   const [expanded, setExpanded] = useState(false);
   const cardBg = isLocked ? 'bg-yellow-500/10 border-yellow-500/50 shadow-[inset_0_0_20px_rgba(234,179,8,0.1)]' : 'bg-slate-900/80 border-slate-700/50 hover:border-slate-600';
+
   
   if (subModeActive) {
     return (
@@ -282,18 +298,18 @@ function PlayerCard({ player, isLocked, onUpdate, onResync, subModeActive, onSub
       </div>
 
       <div className="flex gap-2 mt-1">
-        <StatBtn label="+2 PTS" onClick={() => onUpdate(player.id, 'sPoints', 2)} />
-        <StatBtn label="+3 PTS" onClick={() => onUpdate(player.id, 'sPoints', 3)} />
-        <StatBtn label="+1 REB" onClick={() => onUpdate(player.id, 'sReboundsTotal', 1)} />
-        <StatBtn label="+1 AST" onClick={() => onUpdate(player.id, 'sAssists', 1)} />
+        <StatBtn val={2} stat="PTS" field="sPoints" player={player} onUpdate={onUpdate} correctionMode={correctionMode} />
+        <StatBtn val={3} stat="PTS" field="sPoints" player={player} onUpdate={onUpdate} correctionMode={correctionMode} />
+        <StatBtn val={1} stat="REB" field="sReboundsTotal" player={player} onUpdate={onUpdate} correctionMode={correctionMode} />
+        <StatBtn val={1} stat="AST" field="sAssists" player={player} onUpdate={onUpdate} correctionMode={correctionMode} />
       </div>
 
       {expanded && (
         <div className="flex gap-2 pt-3 mt-1 border-t border-slate-700/50 transition-all duration-300">
-          <StatBtn label="+STL" onClick={() => onUpdate(player.id, 'sSteals', 1)} isSecondary />
-          <StatBtn label="+BLK" onClick={() => onUpdate(player.id, 'sBlocks', 1)} isSecondary />
-          <StatBtn label="+TO" onClick={() => onUpdate(player.id, 'sTurnovers', 1)} isSecondary />
-          <StatBtn label="+PF" onClick={() => onUpdate(player.id, 'sFoulsPersonal', 1)} isSecondary />
+          <StatBtn val={1} stat="STL" field="sSteals" player={player} onUpdate={onUpdate} correctionMode={correctionMode} isSecondary />
+          <StatBtn val={1} stat="BLK" field="sBlocks" player={player} onUpdate={onUpdate} correctionMode={correctionMode} isSecondary />
+          <StatBtn val={1} stat="TO" field="sTurnovers" player={player} onUpdate={onUpdate} correctionMode={correctionMode} isSecondary />
+          <StatBtn val={1} stat="PF" field="sFoulsPersonal" player={player} onUpdate={onUpdate} correctionMode={correctionMode} isSecondary />
         </div>
       )}
     </div>
@@ -333,15 +349,26 @@ function BenchCard({ player, isLocked, isSubSelected, onSubClick, onResync }) {
   );
 }
 
-function StatBtn({ label, onClick, isSecondary }) {
+function StatBtn({ val, stat, field, player, onUpdate, correctionMode, isSecondary }) {
   const baseClasses = "flex-1 font-bold rounded-xl py-2.5 text-sm transition-all transform active:scale-95 text-center flex items-center justify-center";
-  const primaryClasses = "bg-slate-800 hover:bg-slate-700 text-blue-400 border border-slate-700/50 hover:border-blue-500/50 shadow-sm";
-  const secondaryClasses = "bg-slate-800/40 hover:bg-slate-700 text-slate-400 border border-transparent hover:border-slate-600";
+  
+  let dynamicClasses = "";
+  let label = "";
+  
+  if (correctionMode) {
+    label = `-${val} ${stat}`;
+    dynamicClasses = "bg-red-900/40 hover:bg-red-800 text-red-400 border border-red-500/50 hover:border-red-400 shadow-[inset_0_0_10px_rgba(239,68,68,0.1)]";
+  } else {
+    label = `+${val} ${stat}`;
+    dynamicClasses = isSecondary 
+      ? "bg-slate-800/40 hover:bg-slate-700 text-slate-400 border border-transparent hover:border-slate-600"
+      : "bg-slate-800 hover:bg-slate-700 text-blue-400 border border-slate-700/50 hover:border-blue-500/50 shadow-sm";
+  }
   
   return (
     <button 
-      onClick={onClick} 
-      className={`${baseClasses} ${isSecondary ? secondaryClasses : primaryClasses}`}
+      onClick={() => onUpdate(player.id, field, correctionMode ? -val : val)} 
+      className={`${baseClasses} ${dynamicClasses}`}
     >
       {label}
     </button>

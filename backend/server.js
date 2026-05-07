@@ -71,7 +71,13 @@ async function pollFibaData() {
     const parseTeam = (tmId) => {
       const tm = data.tm[tmId];
       if (!tm) return null;
-      return { id: tmId, name: tm.name, score: tm.score };
+      return { 
+        id: tmId, 
+        name: tm.name, 
+        score: tm.score,
+        fouls: tm.fouls || 0,
+        timeouts: tm.timeouts || 0
+      };
     };
 
     const parsePlayers = (tmId) => {
@@ -103,25 +109,55 @@ async function pollFibaData() {
     const newLightPlayers = parsePlayers(lightId);
     const newDarkPlayers = parsePlayers(darkId);
 
-    // Apply locks
+    // Apply locks and auto-resync
     const applyLocks = (players) => {
+      let locksChanged = false;
       for (let p of players) {
         if (locks[p.id]) {
           const l = locks[p.id];
-          if (l.sPoints !== undefined) p.sPoints = l.sPoints;
-          if (l.sReboundsTotal !== undefined) p.sReboundsTotal = l.sReboundsTotal;
-          if (l.sAssists !== undefined) p.sAssists = l.sAssists;
-          if (l.sSteals !== undefined) p.sSteals = l.sSteals;
-          if (l.sBlocks !== undefined) p.sBlocks = l.sBlocks;
-          if (l.sTurnovers !== undefined) p.sTurnovers = l.sTurnovers;
-          if (l.sFoulsPersonal !== undefined) p.sFoulsPersonal = l.sFoulsPersonal;
-          if (l.active !== undefined) p.active = l.active;
+          
+          const checkAndUnlock = (statField) => {
+            if (l[statField] !== undefined) {
+              if (p[statField] === l[statField]) {
+                delete l[statField];
+                locksChanged = true;
+              } else {
+                p[statField] = l[statField];
+              }
+            }
+          };
+
+          checkAndUnlock('sPoints');
+          checkAndUnlock('sReboundsTotal');
+          checkAndUnlock('sAssists');
+          checkAndUnlock('sSteals');
+          checkAndUnlock('sBlocks');
+          checkAndUnlock('sTurnovers');
+          checkAndUnlock('sFoulsPersonal');
+          
+          if (l.active !== undefined) {
+            if (p.active === l.active) {
+              delete l.active;
+              locksChanged = true;
+            } else {
+              p.active = l.active;
+            }
+          }
+
+          if (Object.keys(l).length === 0) {
+            delete locks[p.id];
+            locksChanged = true;
+          }
         }
       }
+      return locksChanged;
     };
 
-    applyLocks(newLightPlayers);
-    applyLocks(newDarkPlayers);
+    const lightChanged = applyLocks(newLightPlayers);
+    const darkChanged = applyLocks(newDarkPlayers);
+    if (lightChanged || darkChanged) {
+      saveLocks();
+    }
 
     gameState.teams.light = parseTeam(lightId);
     gameState.teams.dark = parseTeam(darkId);
@@ -133,10 +169,14 @@ async function pollFibaData() {
     if (gameState.teams.light) {
       gameState.stats['LIGHT_TEAM_NAME'] = gameState.teams.light.name;
       gameState.stats['LIGHT_SCORE'] = gameState.teams.light.score;
+      gameState.stats['LIGHT_TEAM_FOULS'] = gameState.teams.light.fouls;
+      gameState.stats['LIGHT_TEAM_TIMEOUTS'] = gameState.teams.light.timeouts;
     }
     if (gameState.teams.dark) {
       gameState.stats['DARK_TEAM_NAME'] = gameState.teams.dark.name;
       gameState.stats['DARK_SCORE'] = gameState.teams.dark.score;
+      gameState.stats['DARK_TEAM_FOULS'] = gameState.teams.dark.fouls;
+      gameState.stats['DARK_TEAM_TIMEOUTS'] = gameState.teams.dark.timeouts;
     }
 
     const mapPlayers = (prefix, players) => {
